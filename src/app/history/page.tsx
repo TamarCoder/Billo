@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Search, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ConfirmDelete } from "@/components/ConfirmDelete/ConfirmDelete";
@@ -62,7 +62,13 @@ export default function History() {
     error,
     setError,
   } = useHistoryPageState();
-  useExportHistoryPdf({ pdfRecord, setPdfRecord, setError });
+  const pdfDocumentRef = useRef<HTMLDivElement>(null);
+  useExportHistoryPdf({
+    pdfRecord,
+    documentRef: pdfDocumentRef,
+    setPdfRecord,
+    setError,
+  });
 
   const { companies, filteredRecords, page, totalPages, visibleRecords } =
     useHistoryData({
@@ -296,7 +302,7 @@ export default function History() {
         )}
       </Card>
       {pdfRecord && (
-        <div className={styles.printDocument}>
+        <div ref={pdfDocumentRef} className={styles.printDocument}>
           <PdfDocument
             organization={pdfRecord.invoice.title}
             invoiceNumber={pdfRecord.invoice.invoiceNumber}

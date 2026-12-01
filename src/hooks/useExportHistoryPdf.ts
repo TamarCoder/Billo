@@ -1,15 +1,23 @@
-import { useEffect, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { useInvoiceMutations } from "@/hooks/api/useInvoiceMutations";
+import { downloadInvoicePdf } from "@/lib/invoicePdf";
 import type { InvoiceRecord } from "@/types/invoice";
 
 interface UseExportHistoryPdfOptions {
   pdfRecord: InvoiceRecord | null;
+  documentRef: RefObject<HTMLDivElement | null>;
   setPdfRecord: Dispatch<SetStateAction<InvoiceRecord | null>>;
   setError: Dispatch<SetStateAction<string>>;
 }
 
 export function useExportHistoryPdf({
   pdfRecord,
+  documentRef,
   setPdfRecord,
   setError,
 }: UseExportHistoryPdfOptions) {
@@ -23,7 +31,9 @@ export function useExportHistoryPdf({
             const result = await window.electron.exportInvoicePdf();
             if (result.status !== "saved") return;
           } else {
-            window.print();
+            const invoice = documentRef.current?.firstElementChild;
+            if (!invoice) return;
+            await downloadInvoicePdf(invoice as HTMLElement, "invoice.pdf");
           }
           await changeInvoiceStatus(pdfRecord.id, { status: "printed" });
           setError("");
@@ -39,5 +49,5 @@ export function useExportHistoryPdf({
       })();
     });
     return () => cancelAnimationFrame(frame);
-  }, [changeInvoiceStatus, pdfRecord, setError, setPdfRecord]);
+  }, [changeInvoiceStatus, documentRef, pdfRecord, setError, setPdfRecord]);
 }

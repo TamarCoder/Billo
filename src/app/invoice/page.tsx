@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { useAccount } from "@/hooks/api/useAccount";
@@ -10,6 +10,7 @@ import { useInvoices } from "@/hooks/api/useInvoices";
 import { useIssuers } from "@/hooks/api/useIssuers";
 import { useInvoiceMutations } from "@/hooks/api/useInvoiceMutations";
 import { formatGeorgianMonthYear } from "@/lib/georgianMonth";
+import { downloadInvoicePdf, printInvoicePdf } from "@/lib/invoicePdf";
 import { EMPTY_INVOICE_NUMBER } from "@/lib/invoiceNumber";
 import {
   EMPTY_ORGANIZATION_SETTINGS,
@@ -77,6 +78,7 @@ export default function InvoicePage() {
   const { createInvoice, updateInvoice, changeInvoiceStatus } =
     useInvoiceMutations();
   const [formResetKey, setFormResetKey] = useState(0);
+  const previewRef = useRef<HTMLElement>(null);
   const {
     draft,
     setDraft,
@@ -170,7 +172,11 @@ export default function InvoicePage() {
     setPdfSaved(false);
     try {
       if (!window.electron) {
-        window.print();
+        if (!previewRef.current?.firstElementChild) return;
+        await downloadInvoicePdf(
+          previewRef.current.firstElementChild as HTMLElement,
+          "invoice.pdf",
+        );
         await markAsPrinted();
         return;
       }
@@ -188,8 +194,12 @@ export default function InvoicePage() {
   };
 
   const printInvoice = async () => {
-    window.print();
     try {
+      const invoice = previewRef.current?.firstElementChild;
+      if (!invoice) return;
+      // The desktop app keeps its own print path; the PDF route is for browsers.
+      if (window.electron) window.print();
+      else await printInvoicePdf(invoice as HTMLElement);
       await markAsPrinted();
     } catch (error) {
       setSaveError(
@@ -276,6 +286,7 @@ export default function InvoicePage() {
 
           {isSaved && (
             <section
+              ref={previewRef}
               className={styles.invoicePreview}
               aria-label="ინვოისის გადახედვა"
             >
